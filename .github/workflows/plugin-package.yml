@@ -1,0 +1,29 @@
+name: Release package
+
+# Builds {repository}.zip from the release tag and publishes it with its
+# SHA-256 and a build provenance attestation, the files Plugin Hub installs
+# and verifies. Run it by hand to package an existing release again.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to package
+        required: true
+      repackage:
+        description: Publish the release's existing zip instead of building it again
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  package:
+    uses: Open-WP-Club/.github/.github/workflows/plugin-release.yml@main
+    with:
+      tag: ${{ inputs.tag || github.event.release.tag_name }}
+      repackage: ${{ inputs.repackage == true }}
