@@ -8,9 +8,9 @@
  * Author: Open WP Club
  * Author URI: https://github.com/Open-WP-Club
  * Text Domain: spam-user-detective
- * Requires at least: 5.0
+ * Requires at least: 6.8
  * Tested up to: 7.1.4
- * Requires PHP: 7.4
+ * Requires PHP: 8.2
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * GitHub Plugin URI: Open-WP-Club/Spam-User-Detective
