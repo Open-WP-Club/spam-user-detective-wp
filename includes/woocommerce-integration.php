@@ -29,17 +29,18 @@ class SpamDetective_WooCommerceIntegration
    * Enhanced method to check if user has meaningful WooCommerce orders
    * This includes completed, processing, and on-hold orders (showing legitimate customer activity)
    */
-  public function has_meaningful_woocommerce_orders($user_id)
+  public function has_meaningful_woocommerce_orders($user_id, $use_cache = true)
   {
     if (!$this->is_woocommerce_active()) {
       return false;
     }
 
-    // Check cache first for performance
+    // Check cache first for performance. The value is stored as 1 or 0:
+    // a stored false comes back as "" and would count as a cached answer.
     $cache_key = 'spam_detective_orders_' . $user_id;
-    $cached_result = get_transient($cache_key);
-    if ($cached_result !== false) {
-      return $cached_result;
+    $cached_result = $use_cache ? get_transient($cache_key) : false;
+    if ($cached_result === 1 || $cached_result === 0 || $cached_result === '1' || $cached_result === '0') {
+      return (bool) (int) $cached_result;
     }
 
     $orders = wc_get_orders([
@@ -52,7 +53,7 @@ class SpamDetective_WooCommerceIntegration
     $has_orders = !empty($orders);
 
     // Cache result for 1 hour
-    set_transient($cache_key, $has_orders, HOUR_IN_SECONDS);
+    set_transient($cache_key, $has_orders ? 1 : 0, HOUR_IN_SECONDS);
 
     return $has_orders;
   }

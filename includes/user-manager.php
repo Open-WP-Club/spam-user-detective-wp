@@ -71,6 +71,7 @@ class SpamDetective_UserManager
     $skipped = 0;
     $protected_users = [];
     $users_with_orders = [];
+    $users_with_posts = [];
 
     foreach ($user_ids as $user_id) {
       $user = get_user_by('ID', $user_id);
@@ -87,13 +88,23 @@ class SpamDetective_UserManager
         continue;
       }
 
-      // Additional check for WooCommerce orders if force delete not enabled
+      // Additional check for WooCommerce orders if force delete not enabled.
+      // Asked fresh: the analysis cache may predate an order placed since.
       if (
         !$force_delete && $this->woocommerce_integration &&
-        $this->woocommerce_integration->has_meaningful_woocommerce_orders($user_id)
+        $this->woocommerce_integration->has_meaningful_woocommerce_orders($user_id, false)
       ) {
         $skipped++;
         $users_with_orders[] = $user->user_login;
+        continue;
+      }
+
+      // wp_delete_user() without a new author trashes the user's posts and
+      // pages: an author or contributor with published content is kept
+      // unless deletion is forced.
+      if (!$force_delete && $this->count_published_content($user_id) > 0) {
+        $skipped++;
+        $users_with_posts[] = $user->user_login;
         continue;
       }
 
@@ -120,6 +131,9 @@ class SpamDetective_UserManager
       if (!empty($users_with_orders)) {
         $reasons[] = count($users_with_orders) . " with orders";
       }
+      if (!empty($users_with_posts)) {
+        $reasons[] = count($users_with_posts) . " with published posts";
+      }
       if (empty($reasons)) {
         $reasons[] = "{$skipped} for various reasons";
       }
@@ -134,8 +148,18 @@ class SpamDetective_UserManager
       'skipped' => $skipped,
       'message' => $message,
       'protected_users' => $protected_users,
-      'users_with_orders' => $users_with_orders
+      'users_with_orders' => $users_with_orders,
+      'users_with_posts' => $users_with_posts
     ];
+  }
+
+  /**
+   * Number of published posts, pages and other public content by a user.
+   */
+  public function count_published_content($user_id)
+  {
+    $types = array_diff(get_post_types(['public' => true]), ['attachment']);
+    return (int) count_user_posts((int) $user_id, array_values($types), true);
   }
 
   /**

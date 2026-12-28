@@ -14,7 +14,8 @@ Spam and bot user detection plugin for WordPress and WooCommerce that helps you 
 ### User Protection
 
 - **Role-Based Protection**: Automatically protects Administrators, Editors, and Shop Managers
-- **WooCommerce Integration**: Special handling for customers with purchase history
+- **WooCommerce Integration**: Special handling for customers with purchase history (checked again at deletion time)
+- **Content Protection**: Users with published posts or pages are skipped unless deletion is forced, since deleting them would trash their content
 
 ### Export & Import
 
