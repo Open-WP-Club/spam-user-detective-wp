@@ -19,7 +19,7 @@ class SpamDetective_Utils
   private static $settings_cache = null;
 
   /**
-   * PHP 7.4-compatible string suffix check.
+   * String suffix check.
    *
    * @param string $haystack String to search
    * @param string $needle Expected suffix
@@ -27,12 +27,7 @@ class SpamDetective_Utils
    */
   public static function string_ends_with($haystack, $needle)
   {
-    if ($needle === '') {
-      return true;
-    }
-
-    $needle_length = strlen($needle);
-    return $needle_length <= strlen($haystack) && substr($haystack, -$needle_length) === $needle;
+    return str_ends_with((string) $haystack, (string) $needle);
   }
 
   /**
