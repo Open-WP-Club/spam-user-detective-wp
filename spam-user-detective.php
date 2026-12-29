@@ -155,7 +155,7 @@ class SpamUserDetective
   public function settings_page()
   {
     if (!current_user_can('manage_options')) {
-      wp_die(__('You do not have sufficient permissions to access this page.', 'spam-user-detective'));
+      wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'spam-user-detective'));
     }
 
     $settings_page = new SpamDetective_SettingsPage();
@@ -212,7 +212,7 @@ class SpamUserDetective
   {
     // Security check
     if (!current_user_can('manage_options')) {
-      wp_die(__('You do not have sufficient permissions to access this page.', 'spam-user-detective'));
+      wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'spam-user-detective'));
     }
 
     $admin_interface = new SpamDetective_AdminInterface();
@@ -315,16 +315,16 @@ add_action('admin_notices', function () {
   if (get_option('spam_detective_show_welcome', false)) {
 ?>
     <div class="notice notice-success is-dismissible">
-      <h3><?php _e('Welcome to Spam User Detective!', 'spam-user-detective'); ?></h3>
+      <h3><?php esc_html_e('Welcome to Spam User Detective!', 'spam-user-detective'); ?></h3>
       <p>
-        <?php _e('Thank you for installing Spam User Detective. Please create a backup before using the tool.', 'spam-user-detective'); ?>
-        <a href="<?php echo admin_url('users.php?page=spam-user-detective'); ?>" class="button button-primary" style="margin-left: 10px;">
-          <?php _e('Get Started', 'spam-user-detective'); ?>
+        <?php esc_html_e('Thank you for installing Spam User Detective. Please create a backup before using the tool.', 'spam-user-detective'); ?>
+        <a href="<?php echo esc_url(admin_url('users.php?page=spam-user-detective')); ?>" class="button button-primary" style="margin-left: 10px;">
+          <?php esc_html_e('Get Started', 'spam-user-detective'); ?>
         </a>
       </p>
       <p>
         <small>
-          <?php printf(__('Need help? Check out the <a href="%s" target="_blank">GitHub repository</a> for documentation and support.', 'spam-user-detective'), 'https://github.com/Open-WP-Club/Spam-User-Detective'); ?>
+          <?php echo wp_kses(sprintf(__('Need help? Check out the <a href="%s" target="_blank">GitHub repository</a> for documentation and support.', 'spam-user-detective'), esc_url('https://github.com/Open-WP-Club/spam-user-detective-wp')), ['a' => ['href' => [], 'target' => []]]); ?>
         </small>
       </p>
     </div>
@@ -332,7 +332,7 @@ add_action('admin_notices', function () {
       jQuery(document).on('click', '.notice-dismiss', function() {
         jQuery.post(ajaxurl, {
           action: 'dismiss_spam_detective_welcome',
-          nonce: '<?php echo wp_create_nonce('dismiss_welcome'); ?>'
+          nonce: '<?php echo esc_js(wp_create_nonce('dismiss_welcome')); ?>'
         });
       });
     </script>
@@ -344,6 +344,9 @@ add_action('admin_notices', function () {
 // Handle welcome notice dismissal
 add_action('wp_ajax_dismiss_spam_detective_welcome', function () {
   check_ajax_referer('dismiss_welcome', 'nonce');
+  if (!current_user_can('list_users')) {
+    wp_die('', '', ['response' => 403]);
+  }
   delete_option('spam_detective_show_welcome');
   wp_die();
 });
