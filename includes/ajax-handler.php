@@ -486,6 +486,10 @@ class SpamDetective_AjaxHandler
     $updated_settings = array_merge($current_settings, $detection_settings);
     update_option('spam_detective_settings', $updated_settings);
 
+    if (isset($_POST['keep_data'])) {
+      update_option('spam_detective_keep_data', 'yes' === $_POST['keep_data'] ? 'yes' : 'no');
+    }
+
     // Clear cache when settings change
     if ($this->cache_manager) {
       $this->cache_manager->clear_all_user_cache();

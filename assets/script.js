@@ -176,6 +176,12 @@
       enable_gravatar: $('#enable-gravatar')?.checked ? '1' : ''
     };
 
+    // Only the settings page has the uninstall option.
+    const keepData = $('#keep-data');
+    if (keepData) {
+      data.keep_data = keepData.checked ? 'yes' : 'no';
+    }
+
     // Add threshold values if they exist (settings page)
     const thresholdHigh = $('#threshold-high');
     const thresholdMedium = $('#threshold-medium');
