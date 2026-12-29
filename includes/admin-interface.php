@@ -138,6 +138,15 @@ class SpamDetective_AdminInterface
               </div>
             </div>
 
+            <div class="settings-section">
+              <h3><?php esc_html_e('Uninstall', 'spam-user-detective'); ?></h3>
+              <label class="toggle-row">
+                <input type="checkbox" id="keep-data" <?php checked('yes', get_option('spam_detective_keep_data')); ?>>
+                <span class="toggle-label"><?php esc_html_e('Keep data when the plugin is deleted', 'spam-user-detective'); ?></span>
+                <span class="toggle-info"><?php esc_html_e('When unticked, deleting the plugin from the Plugins screen also removes its settings and data.', 'spam-user-detective'); ?></span>
+              </label>
+            </div>
+
             <div class="settings-actions">
               <button id="save-detection-settings" class="button button-primary">Save Settings</button>
               <span id="settings-saved-notice" class="saved-notice" style="display:none;">Settings saved!</span>
