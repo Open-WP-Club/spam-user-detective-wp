@@ -117,6 +117,19 @@ When WooCommerce is active:
 - "Force Delete" option available for override
 - Order status considered in risk scoring
 
+### Registration IP behind a proxy
+
+When registration IP tracking is on, the plugin records the address of the connection. It reads `CF-Connecting-IP` only when the request comes from a Cloudflare address, and `X-Forwarded-For` or `X-Real-IP` only when it comes from a private or loopback address (a reverse proxy on the same host or network). A visitor who connects directly cannot forge their IP with these headers.
+
+If your site sits behind another proxy or load balancer with a public address, add it so its headers are trusted:
+
+```php
+add_filter( 'spam_detective_trusted_proxies', function ( $proxies ) {
+	$proxies[] = '192.0.2.0/24'; // An IP address or CIDR range.
+	return $proxies;
+} );
+```
+
 ## Technical Details
 
 ### Database Impact

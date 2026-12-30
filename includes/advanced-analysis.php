@@ -392,32 +392,154 @@ class SpamDetective_AdvancedAnalysis {
 	}
 
 	/**
+	 * Cloudflare edge ranges (https://www.cloudflare.com/ips/).
+	 */
+	const CLOUDFLARE_RANGES = [
+		'173.245.48.0/20',
+		'103.21.244.0/22',
+		'103.22.200.0/22',
+		'103.31.4.0/22',
+		'141.101.64.0/18',
+		'108.162.192.0/18',
+		'190.93.240.0/20',
+		'188.114.96.0/20',
+		'197.234.240.0/22',
+		'198.41.128.0/17',
+		'162.158.0.0/15',
+		'104.16.0.0/13',
+		'104.24.0.0/14',
+		'172.64.0.0/13',
+		'131.0.72.0/22',
+		'2400:cb00::/32',
+		'2606:4700::/32',
+		'2803:f800::/32',
+		'2405:b500::/32',
+		'2405:8100::/32',
+		'2a06:98c0::/29',
+		'2c0f:f248::/32',
+	];
+
+	/**
 	 * Get client IP address
+	 *
+	 * The address of the connection (REMOTE_ADDR) is the only one a visitor cannot
+	 * forge. Forwarding headers are read only when that connection comes from a
+	 * proxy we trust: Cloudflare for CF-Connecting-IP, and a private or loopback
+	 * address (a reverse proxy on the same host or network) for X-Forwarded-For
+	 * and X-Real-IP. Other proxies can be added with the
+	 * `spam_detective_trusted_proxies` filter (IP addresses or CIDR ranges).
 	 *
 	 * @return string|null IP address
 	 */
 	public static function get_client_ip() {
-		$ip_keys = [
-			'HTTP_CF_CONNECTING_IP', // Cloudflare
-			'HTTP_X_FORWARDED_FOR',
-			'HTTP_X_REAL_IP',
-			'REMOTE_ADDR',
-		];
+		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? self::valid_ip( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated with FILTER_VALIDATE_IP.
+		if ( null === $remote ) {
+			return null;
+		}
 
-		foreach ( $ip_keys as $key ) {
-			if ( ! empty( $_SERVER[ $key ] ) ) {
-				$ip = sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) );
-				// Handle comma-separated IPs (X-Forwarded-For)
-				if ( strpos( $ip, ',' ) !== false ) {
-					$ip = trim( explode( ',', $ip )[0] );
+		/**
+		 * Filters the proxies whose forwarding headers are trusted.
+		 *
+		 * @param string[] $proxies IP addresses or CIDR ranges.
+		 */
+		$extra = (array) apply_filters( 'spam_detective_trusted_proxies', [] );
+
+		if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) && self::ip_in_ranges( $remote, array_merge( self::CLOUDFLARE_RANGES, $extra ) ) ) {
+			$ip = self::valid_ip( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated with FILTER_VALIDATE_IP.
+			if ( null !== $ip ) {
+				return $ip;
+			}
+		}
+
+		if ( ! self::is_trusted_proxy( $remote, $extra ) ) {
+			return $remote;
+		}
+
+		if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+			// Walk from the closest hop back and stop at the first address that is not one of our proxies:
+			// anything to the left of it was written by the client and could be forged.
+			$hops = array_reverse( array_map( 'trim', explode( ',', wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each hop is validated with FILTER_VALIDATE_IP.
+			foreach ( $hops as $hop ) {
+				$ip = self::valid_ip( $hop );
+				if ( null === $ip ) {
+					break;
 				}
-				if ( filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+				if ( ! self::is_trusted_proxy( $ip, $extra ) ) {
 					return $ip;
 				}
 			}
 		}
 
-		return null;
+		if ( ! empty( $_SERVER['HTTP_X_REAL_IP'] ) ) {
+			$ip = self::valid_ip( wp_unslash( $_SERVER['HTTP_X_REAL_IP'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated with FILTER_VALIDATE_IP.
+			if ( null !== $ip ) {
+				return $ip;
+			}
+		}
+
+		return $remote;
+	}
+
+	/**
+	 * Return the value when it is a valid IP address.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return string|null
+	 */
+	private static function valid_ip( $value ) {
+		if ( ! is_string( $value ) ) {
+			return null;
+		}
+		$value = trim( $value );
+		return false !== filter_var( $value, FILTER_VALIDATE_IP ) ? $value : null;
+	}
+
+	/**
+	 * Whether the address is a proxy whose forwarding headers we trust.
+	 *
+	 * @param string   $ip    IP address.
+	 * @param string[] $extra Proxies added through the filter.
+	 * @return bool
+	 */
+	private static function is_trusted_proxy( $ip, $extra ) {
+		$is_public = false !== filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE );
+		return ! $is_public || self::ip_in_ranges( $ip, $extra );
+	}
+
+	/**
+	 * Whether the address is in one of the ranges.
+	 *
+	 * @param string   $ip     IP address.
+	 * @param string[] $ranges IP addresses or CIDR ranges.
+	 * @return bool
+	 */
+	public static function ip_in_ranges( $ip, $ranges ) {
+		$packed = inet_pton( $ip );
+		if ( false === $packed ) {
+			return false;
+		}
+		foreach ( $ranges as $range ) {
+			$parts  = explode( '/', (string) $range, 2 );
+			$subnet = inet_pton( trim( $parts[0] ) );
+			if ( false === $subnet || strlen( $subnet ) !== strlen( $packed ) ) {
+				continue;
+			}
+			$max  = strlen( $packed ) * 8;
+			$bits = isset( $parts[1] ) ? max( 0, min( $max, (int) $parts[1] ) ) : $max;
+			$full = intdiv( $bits, 8 );
+			if ( substr( $packed, 0, $full ) !== substr( $subnet, 0, $full ) ) {
+				continue;
+			}
+			$rest = $bits % 8;
+			if ( 0 === $rest ) {
+				return true;
+			}
+			$mask = ( 0xff << ( 8 - $rest ) ) & 0xff;
+			if ( ( ord( $packed[ $full ] ) & $mask ) === ( ord( $subnet[ $full ] ) & $mask ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
