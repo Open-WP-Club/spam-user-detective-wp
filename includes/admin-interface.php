@@ -14,7 +14,8 @@ class SpamDetective_AdminInterface {
 
 
 	public function display_page() {
-		$active_tab = isset( $_GET['tab'] ) ? sanitize_text_field( $_GET['tab'] ) : 'analysis';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks the tab to show.
+		$active_tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'analysis';
 		?>
 	<div class="wrap spam-detective-wrap">
 		<div class="spam-detective-header">
@@ -77,7 +78,7 @@ class SpamDetective_AdminInterface {
 				<label class="toggle-row">
 				<input type="checkbox" id="enable-disposable" <?php checked( ! empty( $settings['enable_disposable_check'] ) ); ?>>
 				<span class="toggle-label">Disposable Email Detection</span>
-				<span class="toggle-info"><?php echo class_exists( 'SpamDetective_DisposableEmailChecker' ) ? '(' . SpamDetective_DisposableEmailChecker::get_domain_count() . ' known providers)' : ''; ?></span>
+				<span class="toggle-info"><?php echo class_exists( 'SpamDetective_DisposableEmailChecker' ) ? esc_html( '(' . absint( SpamDetective_DisposableEmailChecker::get_domain_count() ) . ' known providers)' ) : ''; ?></span>
 				</label>
 
 				<label class="toggle-row">

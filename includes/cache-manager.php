@@ -50,9 +50,11 @@ class SpamDetective_CacheManager {
 
 		// Use the broader pattern to catch all spam detective transients
 		$deleted = $wpdb->query(
-			"DELETE FROM {$wpdb->options} 
-       WHERE option_name LIKE '_transient_" . self::CACHE_PREFIX . "%' 
-       OR option_name LIKE '_transient_timeout_" . self::CACHE_PREFIX . "%'"
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+				$wpdb->esc_like( '_transient_' . self::CACHE_PREFIX ) . '%',
+				$wpdb->esc_like( '_transient_timeout_' . self::CACHE_PREFIX ) . '%'
+			)
 		);
 
 		// Also clear object cache if available
@@ -70,16 +72,20 @@ class SpamDetective_CacheManager {
 	public function get_cache_stats() {
 		global $wpdb;
 
+		$like = $wpdb->esc_like( '_transient_' . self::CACHE_PREFIX ) . '%';
+
 		$total_transients = $wpdb->get_var(
-			"SELECT COUNT(*) FROM {$wpdb->options} 
-       WHERE option_name LIKE '_transient_" . self::CACHE_PREFIX . "%'"
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", $like )
 		);
 
 		$expired_transients = $wpdb->get_var(
-			"SELECT COUNT(*) FROM {$wpdb->options} a, {$wpdb->options} b 
-       WHERE a.option_name LIKE '_transient_" . self::CACHE_PREFIX . "%' 
-       AND b.option_name = CONCAT('_transient_timeout_', SUBSTRING(a.option_name, 12)) 
-       AND b.option_value < UNIX_TIMESTAMP()"
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->options} a, {$wpdb->options} b
+				WHERE a.option_name LIKE %s
+				AND b.option_name = CONCAT('_transient_timeout_', SUBSTRING(a.option_name, 12))
+				AND b.option_value < UNIX_TIMESTAMP()",
+				$like
+			)
 		);
 
 		return [

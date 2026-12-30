@@ -207,9 +207,9 @@ class SpamDetective_DomainManager {
 		if ( isset( $import_data['whitelist'] ) && is_array( $import_data['whitelist'] ) ) {
 			if ( $merge_mode === 'merge' ) {
 				$current_whitelist = $this->get_whitelist();
-				$new_whitelist     = array_unique( array_merge( $current_whitelist, $import_data['whitelist'] ) );
+				$new_whitelist     = array_values( array_unique( array_merge( $current_whitelist, self::clean_domains( $import_data['whitelist'] ) ) ) );
 			} else {
-				$new_whitelist = array_map( 'strtolower', $import_data['whitelist'] );
+				$new_whitelist = self::clean_domains( $import_data['whitelist'] );
 			}
 			update_option( 'spam_detective_whitelist', $new_whitelist );
 		}
@@ -218,9 +218,9 @@ class SpamDetective_DomainManager {
 		if ( isset( $import_data['suspicious_domains'] ) && is_array( $import_data['suspicious_domains'] ) ) {
 			if ( $merge_mode === 'merge' ) {
 				$current_suspicious = $this->get_suspicious_domains();
-				$new_suspicious     = array_unique( array_merge( $current_suspicious, $import_data['suspicious_domains'] ) );
+				$new_suspicious     = array_values( array_unique( array_merge( $current_suspicious, self::clean_domains( $import_data['suspicious_domains'] ) ) ) );
 			} else {
-				$new_suspicious = array_map( 'strtolower', $import_data['suspicious_domains'] );
+				$new_suspicious = self::clean_domains( $import_data['suspicious_domains'] );
 			}
 			update_option( 'spam_detective_suspicious_domains', $new_suspicious );
 		}
@@ -235,5 +235,25 @@ class SpamDetective_DomainManager {
 			'imported' => true,
 			'message'  => 'Domain lists imported successfully',
 		];
+	}
+
+	/**
+	 * Domains from an imported file, cleaned like the ones added by hand:
+	 * plain text, trimmed, lowercase, no empty or repeated entries.
+	 *
+	 * @param array $domains Imported entries.
+	 * @return string[]
+	 */
+	private static function clean_domains( array $domains ) {
+		$clean = [];
+		foreach ( $domains as $domain ) {
+			if ( is_string( $domain ) ) {
+				$domain = strtolower( trim( sanitize_text_field( $domain ) ) );
+				if ( '' !== $domain ) {
+					$clean[] = $domain;
+				}
+			}
+		}
+		return array_values( array_unique( $clean ) );
 	}
 }

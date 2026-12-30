@@ -46,7 +46,7 @@ class SpamDetective_SettingsPage {
 				<label class="toggle-row">
 				<input type="checkbox" id="enable-disposable" <?php checked( ! empty( $settings['enable_disposable_check'] ) ); ?>>
 				<span class="toggle-label">Disposable Email Detection</span>
-				<span class="toggle-info"><?php echo class_exists( 'SpamDetective_DisposableEmailChecker' ) ? '(' . SpamDetective_DisposableEmailChecker::get_domain_count() . ' known providers)' : ''; ?></span>
+				<span class="toggle-info"><?php echo class_exists( 'SpamDetective_DisposableEmailChecker' ) ? esc_html( '(' . absint( SpamDetective_DisposableEmailChecker::get_domain_count() ) . ' known providers)' ) : ''; ?></span>
 				</label>
 
 				<label class="toggle-row">

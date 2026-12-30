@@ -57,7 +57,8 @@ class SpamDetective_AjaxHandler {
 	 * Handle user analysis request
 	 */
 	public function handle_analyze_spam_users() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
 		$quick_scan            = ! empty( $_POST['quick_scan'] );
 		$offset                = max( 0, intval( $_POST['offset'] ?? 0 ) );
@@ -148,7 +149,8 @@ class SpamDetective_AjaxHandler {
 	 * Handle user re-analysis request
 	 */
 	public function handle_reanalyze_users() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
 		$user_ids = array_map( 'intval', (array) ( $_POST['user_ids'] ?? [] ) );
 		$user_ids = array_filter( $user_ids );
@@ -224,11 +226,12 @@ class SpamDetective_AjaxHandler {
 	 * Handle user deletion request
 	 */
 	public function handle_delete_spam_users() {
-		$this->verify_nonce_and_capability( 'delete_users' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'delete_users' );
 
 		$user_ids     = array_map( 'intval', (array) ( $_POST['user_ids'] ?? [] ) );
 		$user_ids     = array_filter( $user_ids );
-		$force_delete = isset( $_POST['force_delete'] ) && $_POST['force_delete'];
+		$force_delete = ! empty( $_POST['force_delete'] );
 
 		if ( empty( $user_ids ) || ! $this->user_manager ) {
 			wp_send_json_error( 'No users provided or user manager not available' );
@@ -247,10 +250,11 @@ class SpamDetective_AjaxHandler {
 	 * Handle whitelist domain management
 	 */
 	public function handle_whitelist_domain() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
-		$action_type = sanitize_text_field( $_POST['action_type'] ?? '' );
-		$domain      = sanitize_text_field( $_POST['domain'] ?? '' );
+		$action_type = sanitize_text_field( wp_unslash( $_POST['action_type'] ?? '' ) );
+		$domain      = sanitize_text_field( wp_unslash( $_POST['domain'] ?? '' ) );
 
 		if ( ! $domain || ! $this->domain_manager ) {
 			wp_send_json_error( 'Invalid domain or domain manager not available' );
@@ -280,10 +284,11 @@ class SpamDetective_AjaxHandler {
 	 * Handle suspicious domain management
 	 */
 	public function handle_manage_suspicious_domains() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
-		$action_type = sanitize_text_field( $_POST['action_type'] ?? '' );
-		$domain      = sanitize_text_field( $_POST['domain'] ?? '' );
+		$action_type = sanitize_text_field( wp_unslash( $_POST['action_type'] ?? '' ) );
+		$domain      = sanitize_text_field( wp_unslash( $_POST['domain'] ?? '' ) );
 
 		if ( ! $domain || ! $this->domain_manager ) {
 			wp_send_json_error( 'Invalid domain or domain manager not available' );
@@ -313,7 +318,8 @@ class SpamDetective_AjaxHandler {
 	 * Handle export suspicious users
 	 */
 	public function handle_export_suspicious_users() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
 		$user_ids = array_map( 'intval', (array) ( $_POST['user_ids'] ?? [] ) );
 		$user_ids = array_filter( $user_ids );
@@ -335,7 +341,8 @@ class SpamDetective_AjaxHandler {
 	 * Handle export domain lists
 	 */
 	public function handle_export_domain_lists() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
 		if ( ! $this->export_import ) {
 			wp_send_json_error( 'Export functionality not available' );
@@ -349,14 +356,19 @@ class SpamDetective_AjaxHandler {
 	 * Handle import domain lists
 	 */
 	public function handle_import_domain_lists() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
-		$merge_mode = in_array( $_POST['merge_mode'] ?? '', [ 'merge', 'replace' ] ) ? $_POST['merge_mode'] : 'replace';
+		$merge_mode = sanitize_key( wp_unslash( $_POST['merge_mode'] ?? '' ) );
+		$merge_mode = in_array( $merge_mode, [ 'merge', 'replace' ], true ) ? $merge_mode : 'replace';
 
 		if ( ! isset( $_FILES['import_file'] ) || ! $this->export_import ) {
 			wp_send_json_error( 'No file uploaded or import functionality not available' );
 		}
 
+		// import_domain_lists() accepts only an uploaded file (is_uploaded_file),
+		// decodes it as JSON and cleans every domain in it.
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$result = $this->export_import->import_domain_lists( $_FILES['import_file'], $merge_mode );
 
 		if ( $result['success'] ) {
@@ -370,9 +382,10 @@ class SpamDetective_AjaxHandler {
 	 * Handle get domain list
 	 */
 	public function handle_get_domain_list() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
-		$list_type = sanitize_text_field( $_POST['list_type'] ?? '' );
+		$list_type = sanitize_key( wp_unslash( $_POST['list_type'] ?? '' ) );
 
 		if ( ! $this->domain_manager ) {
 			wp_send_json_error( 'Domain manager not available' );
@@ -394,7 +407,8 @@ class SpamDetective_AjaxHandler {
 	 * Handle clear cache request
 	 */
 	public function handle_clear_spam_cache() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
 		if ( ! $this->cache_manager ) {
 			wp_send_json_error( 'Cache manager not available' );
@@ -414,11 +428,10 @@ class SpamDetective_AjaxHandler {
 	}
 
 	/**
-	 * Verify nonce and user capability
+	 * Stop unless the user has the capability. Every handler checks the
+	 * nonce right before calling this.
 	 */
-	private function verify_nonce_and_capability( $capability = 'manage_options' ) {
-		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
-
+	private function verify_capability( $capability = 'manage_options' ) {
 		if ( ! current_user_can( $capability ) ) {
 			wp_die( 'Insufficient permissions' );
 		}
@@ -451,7 +464,8 @@ class SpamDetective_AjaxHandler {
 	 * Handle save detection settings request (NEW v1.4.0)
 	 */
 	public function handle_save_detection_settings() {
-		$this->verify_nonce_and_capability( 'manage_options' );
+		check_ajax_referer( 'spam_detective_nonce', 'nonce' );
+		$this->verify_capability( 'manage_options' );
 
 		$current_settings = get_option( 'spam_detective_settings', [] );
 
@@ -483,7 +497,7 @@ class SpamDetective_AjaxHandler {
 		update_option( 'spam_detective_settings', $updated_settings );
 
 		if ( isset( $_POST['keep_data'] ) ) {
-			update_option( 'spam_detective_keep_data', 'yes' === $_POST['keep_data'] ? 'yes' : 'no' );
+			update_option( 'spam_detective_keep_data', 'yes' === sanitize_key( wp_unslash( $_POST['keep_data'] ) ) ? 'yes' : 'no' );
 		}
 
 		// Clear cache when settings change
