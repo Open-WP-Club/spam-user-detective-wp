@@ -1,0 +1,31 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 1
+			path: includes/ajax-handler.php
+
+		-
+			message: '#^Call to method get_total_spent\(\) on an unknown class WC_Customer\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/woocommerce-integration.php
+
+		-
+			message: '#^Function wc_get_orders not found\.$#'
+			identifier: function.notFound
+			count: 4
+			path: includes/woocommerce-integration.php
+
+		-
+			message: '#^Instantiated class WC_Customer not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: includes/woocommerce-integration.php
+
+		-
+			message: '#^Function WC not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: spam-user-detective.php

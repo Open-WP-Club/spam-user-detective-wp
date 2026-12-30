@@ -41,6 +41,19 @@ Describe the feature and explain why it would be useful.
 3. Activate the plugin
 4. Configure a test Google Scholar profile ID
 
+## Quality checks
+
+`composer install` also installs git hooks from
+[openwpclub/dev-tools](https://github.com/Open-WP-Club/dev-tools): the
+pre-commit hook checks the staged files (coding standard and security sniffs,
+secrets, `ABSPATH` guards), the pre-push hook runs every check, PHPStan and the
+tests included. Run them yourself with `composer check`, and let PHPCS fix the
+formatting with `vendor/bin/owc-check --fix`. CI runs the same checks.
+
+Findings that predate the checks are listed in `phpcs.baseline.xml` and
+`phpstan-baseline.neon`; new code must be clean. When you fix one, run
+`vendor/bin/owc-check --baseline` to shrink the baseline.
+
 ## Questions?
 
 Feel free to open an issue for any questions about contributing.

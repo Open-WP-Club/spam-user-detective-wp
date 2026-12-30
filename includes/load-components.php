@@ -2,15 +2,15 @@
 
 /**
  * Modular Components Loader
- * 
+ *
  * File: includes/load-components.php
- * 
+ *
  * This file loads all the modular components in the correct order.
  * Replace the single spam-analyzer.php include with this file in the main plugin.
  */
 
-if (!defined('ABSPATH')) {
-  exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
 // Load components in dependency order
@@ -50,4 +50,3 @@ require_once SPAM_DETECTIVE_PLUGIN_DIR . 'includes/ajax-handler.php';
 
 // 11. Load main Analyzer class (orchestrates all components)
 require_once SPAM_DETECTIVE_PLUGIN_DIR . 'includes/spam-analyzer.php';
-

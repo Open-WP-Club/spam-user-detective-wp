@@ -1,0 +1,31 @@
+{
+  "name": "openwpclub/spam-user-detective-wp",
+  "description": "Advanced spam and bot user detection for WordPress/WooCommerce with role protection, caching, and export features",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.2"
+  },
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/Open-WP-Club/dev-tools",
+      "no-api": true
+    }
+  ],
+  "require-dev": {
+    "openwpclub/dev-tools": "^1.1"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true,
+      "digitalrevolution/php-codesniffer-baseline": true
+    },
+    "sort-packages": true
+  },
+  "scripts": {
+    "check": "owc-check",
+    "post-install-cmd": "owc-hooks install",
+    "post-update-cmd": "owc-hooks install"
+  }
+}
