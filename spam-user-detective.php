@@ -77,9 +77,10 @@ class SpamUserDetective {
 				function () {
 					echo '<div class="notice notice-error"><p>';
 					printf(
-						__( 'Spam User Detective requires PHP version %s or higher. You are running PHP %s.', 'spam-user-detective' ),
-						SPAM_DETECTIVE_MIN_PHP,
-						PHP_VERSION
+						/* translators: 1: required PHP version, 2: running PHP version. */
+						esc_html__( 'Spam User Detective requires PHP version %s or higher. You are running PHP %s.', 'spam-user-detective' ),
+						esc_html( SPAM_DETECTIVE_MIN_PHP ),
+						esc_html( PHP_VERSION )
 					);
 					echo '</p></div>';
 				}
@@ -95,9 +96,10 @@ class SpamUserDetective {
 				function () use ( $wp_version ) {
 					echo '<div class="notice notice-error"><p>';
 					printf(
-						__( 'Spam User Detective requires WordPress version %s or higher. You are running WordPress %s.', 'spam-user-detective' ),
-						SPAM_DETECTIVE_MIN_WP,
-						$wp_version
+						/* translators: 1: required WordPress version, 2: running WordPress version. */
+						esc_html__( 'Spam User Detective requires WordPress version %s or higher. You are running WordPress %s.', 'spam-user-detective' ),
+						esc_html( SPAM_DETECTIVE_MIN_WP ),
+						esc_html( $wp_version )
 					);
 					echo '</p></div>';
 				}
@@ -228,9 +230,12 @@ class SpamUserDetective {
 		if ( version_compare( PHP_VERSION, SPAM_DETECTIVE_MIN_PHP, '<' ) ) {
 			deactivate_plugins( plugin_basename( __FILE__ ) );
 			wp_die(
-				sprintf(
-					__( 'Spam User Detective requires PHP version %s or higher.', 'spam-user-detective' ),
-					SPAM_DETECTIVE_MIN_PHP
+				esc_html(
+					sprintf(
+						/* translators: %s: required PHP version. */
+						__( 'Spam User Detective requires PHP version %s or higher.', 'spam-user-detective' ),
+						SPAM_DETECTIVE_MIN_PHP
+					)
 				)
 			);
 		}
