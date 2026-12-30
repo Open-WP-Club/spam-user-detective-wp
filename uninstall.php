@@ -36,7 +36,12 @@ function spam_detective_uninstall_site() {
 }
 
 if ( is_multisite() ) {
-	foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $spam_detective_site_id ) {
+	foreach ( get_sites(
+		array(
+			'fields' => 'ids',
+			'number' => 0,
+		)
+	) as $spam_detective_site_id ) {
 		switch_to_blog( $spam_detective_site_id );
 		spam_detective_uninstall_site();
 		restore_current_blog();

@@ -2,406 +2,416 @@
 
 /**
  * Core User Analysis Class
- * 
+ *
  * File: includes/class-user-analyzer.php
  */
 
-if (!defined('ABSPATH')) {
-  exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
 }
 
-class SpamDetective_UserAnalyzer
-{
-  private $common_patterns = [
-    '/^[a-z]{6,12}$/',  // Random lowercase letters
-    '/^[a-z]+\d+$/',    // Letters followed by numbers
-    '/^\w+\-\d+$/',     // Word-number pattern like "wispaky-6855"
-    '/^[bcdfghjklmnpqrstvwxyz]{4,8}[aeiou]{1,3}[bcdfghjklmnpqrstvwxyz]{2,6}$/', // Consonant-vowel-consonant patterns
-    '/^[a-z]{1,3}(\.[a-z]{1,3}){3,}$/', // Multiple dots pattern like "ja.me.sw.o.o.ds.ii.ii.v"
-    '/^[a-z]+(\.[a-z]+){2,}$/', // General multiple dots pattern
-  ];
+class SpamDetective_UserAnalyzer {
 
-  /**
-   * Analyze a user for spam indicators
-   * Enhanced in v1.4.0 with advanced detection methods
-   */
-  public function analyze_user($user, $whitelist = [], $suspicious_domains = [])
-  {
-    global $wpdb;
-    $reasons = [];
-    $risk_score = 0;
+	private $common_patterns = [
+		'/^[a-z]{6,12}$/',  // Random lowercase letters
+		'/^[a-z]+\d+$/',    // Letters followed by numbers
+		'/^\w+\-\d+$/',     // Word-number pattern like "wispaky-6855"
+		'/^[bcdfghjklmnpqrstvwxyz]{4,8}[aeiou]{1,3}[bcdfghjklmnpqrstvwxyz]{2,6}$/', // Consonant-vowel-consonant patterns
+		'/^[a-z]{1,3}(\.[a-z]{1,3}){3,}$/', // Multiple dots pattern like "ja.me.sw.o.o.ds.ii.ii.v"
+		'/^[a-z]+(\.[a-z]+){2,}$/', // General multiple dots pattern
+	];
 
-    $email_domain = SpamDetective_Utils::get_email_domain($user->user_email);
-    $email_prefix = SpamDetective_Utils::get_email_prefix($user->user_email);
+	/**
+	 * Analyze a user for spam indicators
+	 * Enhanced in v1.4.0 with advanced detection methods
+	 */
+	public function analyze_user( $user, $whitelist = [], $suspicious_domains = [] ) {
+		global $wpdb;
+		$reasons    = [];
+		$risk_score = 0;
 
-    // Skip whitelisted domains (whitelist is already lowercase from DomainManager)
-    if (in_array($email_domain, $whitelist)) {
-      return ['is_suspicious' => false, 'risk_level' => 'low', 'reasons' => [], 'score' => 0];
-    }
+		$email_domain = SpamDetective_Utils::get_email_domain( $user->user_email );
+		$email_prefix = SpamDetective_Utils::get_email_prefix( $user->user_email );
 
-    // Check suspicious domains (already lowercase from DomainManager)
-    if (in_array($email_domain, $suspicious_domains)) {
-      $reasons[] = 'Known spam domain';
-      $risk_score += 50;
-    }
+		// Skip whitelisted domains (whitelist is already lowercase from DomainManager)
+		if ( in_array( $email_domain, $whitelist ) ) {
+			return [
+				'is_suspicious' => false,
+				'risk_level'    => 'low',
+				'reasons'       => [],
+				'score'         => 0,
+			];
+		}
 
-    // Original analysis methods
-    $risk_score += $this->analyze_username_patterns($user->user_login, $reasons);
-    $risk_score += $this->analyze_display_name($user, $reasons);
-    $risk_score += $this->analyze_email_patterns($user->user_email, $reasons);
-    $risk_score += $this->analyze_user_names($user, $reasons);
-    $risk_score += $this->analyze_bulk_registrations($email_domain, $reasons);
-    $risk_score += $this->analyze_sequential_usernames($user->user_login, $reasons);
-    $risk_score += $this->analyze_registration_burst($user->user_registered, $reasons);
-    $risk_score += $this->analyze_user_activity($user, $reasons);
+		// Check suspicious domains (already lowercase from DomainManager)
+		if ( in_array( $email_domain, $suspicious_domains ) ) {
+			$reasons[]   = 'Known spam domain';
+			$risk_score += 50;
+		}
 
-    // NEW v1.4.0: Disposable email check
-    if (class_exists('SpamDetective_DisposableEmailChecker')) {
-      if (SpamDetective_DisposableEmailChecker::is_disposable($user->user_email)) {
-        $reasons[] = 'Disposable/temporary email address';
-        $risk_score += 40;
-      }
-    }
+		// Original analysis methods
+		$risk_score += $this->analyze_username_patterns( $user->user_login, $reasons );
+		$risk_score += $this->analyze_display_name( $user, $reasons );
+		$risk_score += $this->analyze_email_patterns( $user->user_email, $reasons );
+		$risk_score += $this->analyze_user_names( $user, $reasons );
+		$risk_score += $this->analyze_bulk_registrations( $email_domain, $reasons );
+		$risk_score += $this->analyze_sequential_usernames( $user->user_login, $reasons );
+		$risk_score += $this->analyze_registration_burst( $user->user_registered, $reasons );
+		$risk_score += $this->analyze_user_activity( $user, $reasons );
 
-    // NEW v1.4.0: Advanced analysis (entropy, homoglyphs, TLDs, etc.)
-    if (class_exists('SpamDetective_AdvancedAnalysis')) {
-      $advanced = SpamDetective_AdvancedAnalysis::run_all_analysis($user);
-      $risk_score += $advanced['total_score'];
-      $reasons = array_merge($reasons, $advanced['reasons']);
-    }
+		// NEW v1.4.0: Disposable email check
+		if ( class_exists( 'SpamDetective_DisposableEmailChecker' ) ) {
+			if ( SpamDetective_DisposableEmailChecker::is_disposable( $user->user_email ) ) {
+				$reasons[]   = 'Disposable/temporary email address';
+				$risk_score += 40;
+			}
+		}
 
-    // NEW v1.4.0: External checks (StopForumSpam, MX, Gravatar)
-    if (class_exists('SpamDetective_ExternalChecks')) {
-      // Only run external checks if enabled
-      if (SpamDetective_Utils::is_feature_enabled('enable_external_checks')) {
-        $registration_ip = get_user_meta($user->ID, 'spam_detective_registration_ip', true);
-        $external = SpamDetective_ExternalChecks::run_all_checks($user, $registration_ip);
-        $risk_score += $external['total_score'];
-        $reasons = array_merge($reasons, $external['reasons']);
-      }
-    }
+		// NEW v1.4.0: Advanced analysis (entropy, homoglyphs, TLDs, etc.)
+		if ( class_exists( 'SpamDetective_AdvancedAnalysis' ) ) {
+			$advanced    = SpamDetective_AdvancedAnalysis::run_all_analysis( $user );
+			$risk_score += $advanced['total_score'];
+			$reasons     = array_merge( $reasons, $advanced['reasons'] );
+		}
 
-    // Determine risk level
-    $risk_level = $this->determine_risk_level($risk_score);
+		// NEW v1.4.0: External checks (StopForumSpam, MX, Gravatar)
+		if ( class_exists( 'SpamDetective_ExternalChecks' ) ) {
+			// Only run external checks if enabled
+			if ( SpamDetective_Utils::is_feature_enabled( 'enable_external_checks' ) ) {
+				$registration_ip = get_user_meta( $user->ID, 'spam_detective_registration_ip', true );
+				$external        = SpamDetective_ExternalChecks::run_all_checks( $user, $registration_ip );
+				$risk_score     += $external['total_score'];
+				$reasons         = array_merge( $reasons, $external['reasons'] );
+			}
+		}
 
-    return [
-      'is_suspicious' => $risk_score >= 25,
-      'risk_level' => $risk_level,
-      'reasons' => array_unique($reasons),
-      'score' => $risk_score
-    ];
-  }
+		// Determine risk level
+		$risk_level = $this->determine_risk_level( $risk_score );
 
-  /**
-   * Analyze username patterns for spam indicators
-   */
-  private function analyze_username_patterns($username, &$reasons)
-  {
-    $risk_score = 0;
+		return [
+			'is_suspicious' => $risk_score >= 25,
+			'risk_level'    => $risk_level,
+			'reasons'       => array_unique( $reasons ),
+			'score'         => $risk_score,
+		];
+	}
 
-    // Check common spam patterns
-    foreach ($this->common_patterns as $pattern) {
-      if (preg_match($pattern, strtolower($username))) {
-        if (strpos($pattern, '\.') !== false) {
-          // This is a dot pattern - high priority
-          $reasons[] = 'Suspicious username pattern (multiple dots)';
-          $risk_score += 60; // Higher score for dot patterns
-        } else {
-          $reasons[] = 'Suspicious username pattern';
-          $risk_score += 30;
-        }
-        break;
-      }
-    }
+	/**
+	 * Analyze username patterns for spam indicators
+	 */
+	private function analyze_username_patterns( $username, &$reasons ) {
+		$risk_score = 0;
 
-    // Check for random-looking usernames
-    if ($this->is_random_string($username)) {
-      $reasons[] = 'Random username';
-      $risk_score += 25;
-    }
+		// Check common spam patterns
+		foreach ( $this->common_patterns as $pattern ) {
+			if ( preg_match( $pattern, strtolower( $username ) ) ) {
+				if ( strpos( $pattern, '\.' ) !== false ) {
+					// This is a dot pattern - high priority
+					$reasons[]   = 'Suspicious username pattern (multiple dots)';
+					$risk_score += 60; // Higher score for dot patterns
+				} else {
+					$reasons[]   = 'Suspicious username pattern';
+					$risk_score += 30;
+				}
+				break;
+			}
+		}
 
-    // Check for common spam username patterns
-    $spam_username_patterns = [
-      '/^(user|admin|test|guest|temp|spam|bot)\d*$/',
-      '/^[a-z]{1,3}\d{4,}$/', // Short letters + many numbers: a1234, xy5678
-      '/^[a-z]+_\d{4,}$/',    // word_1234 pattern
-      '/^(first|last|full)?name\d*$/',
-      '/^[a-z]+\d{8,}$/'      // Letters followed by 8+ digits
-    ];
+		// Check for random-looking usernames
+		if ( $this->is_random_string( $username ) ) {
+			$reasons[]   = 'Random username';
+			$risk_score += 25;
+		}
 
-    $username_lower = strtolower($username);
-    foreach ($spam_username_patterns as $pattern) {
-      if (preg_match($pattern, $username_lower)) {
-        $risk_score += 20;
-        $reasons[] = 'Common spam username pattern';
-        break;
-      }
-    }
+		// Check for common spam username patterns
+		$spam_username_patterns = [
+			'/^(user|admin|test|guest|temp|spam|bot)\d*$/',
+			'/^[a-z]{1,3}\d{4,}$/', // Short letters + many numbers: a1234, xy5678
+			'/^[a-z]+_\d{4,}$/',    // word_1234 pattern
+			'/^(first|last|full)?name\d*$/',
+			'/^[a-z]+\d{8,}$/',      // Letters followed by 8+ digits
+		];
 
-    return $risk_score;
-  }
+		$username_lower = strtolower( $username );
+		foreach ( $spam_username_patterns as $pattern ) {
+			if ( preg_match( $pattern, $username_lower ) ) {
+				$risk_score += 20;
+				$reasons[]   = 'Common spam username pattern';
+				break;
+			}
+		}
 
-  /**
-   * Analyze display name for spam indicators
-   */
-  private function analyze_display_name($user, &$reasons)
-  {
-    $risk_score = 0;
+		return $risk_score;
+	}
 
-    // Check for missing or default display name
-    if (empty($user->display_name)) {
-      $reasons[] = 'No display name set';
-      $risk_score += 20;
-      return $risk_score;
-    }
+	/**
+	 * Analyze display name for spam indicators
+	 */
+	private function analyze_display_name( $user, &$reasons ) {
+		$risk_score = 0;
 
-    if ($user->display_name === $user->user_login) {
-      $reasons[] = 'Display name matches username (default)';
-      $risk_score += 10;
-    }
+		// Check for missing or default display name
+		if ( empty( $user->display_name ) ) {
+			$reasons[]   = 'No display name set';
+			$risk_score += 20;
+			return $risk_score;
+		}
 
-    $display_lower = strtolower($user->display_name);
+		if ( $user->display_name === $user->user_login ) {
+			$reasons[]   = 'Display name matches username (default)';
+			$risk_score += 10;
+		}
 
-    // Display name is just numbers
-    if (is_numeric(str_replace(' ', '', $user->display_name))) {
-      $risk_score += 10;
-      $reasons[] = 'Numeric display name';
-    }
+		$display_lower = strtolower( $user->display_name );
 
-    // Display name matches common spam patterns
-    $spam_display_patterns = ['user', 'test', 'admin', 'guest', 'temp'];
-    foreach ($spam_display_patterns as $pattern) {
-      if (strpos($display_lower, $pattern) !== false) {
-        $risk_score += 8;
-        $reasons[] = 'Generic display name';
-        break;
-      }
-    }
+		// Display name is just numbers
+		if ( is_numeric( str_replace( ' ', '', $user->display_name ) ) ) {
+			$risk_score += 10;
+			$reasons[]   = 'Numeric display name';
+		}
 
-    return $risk_score;
-  }
+		// Display name matches common spam patterns
+		$spam_display_patterns = [ 'user', 'test', 'admin', 'guest', 'temp' ];
+		foreach ( $spam_display_patterns as $pattern ) {
+			if ( strpos( $display_lower, $pattern ) !== false ) {
+				$risk_score += 8;
+				$reasons[]   = 'Generic display name';
+				break;
+			}
+		}
 
-  /**
-   * Analyze email patterns for spam indicators
-   */
-  private function analyze_email_patterns($email, &$reasons)
-  {
-    $risk_score = 0;
-    $email_domain = SpamDetective_Utils::get_email_domain($email);
-    $email_prefix = SpamDetective_Utils::get_email_prefix($email);
+		return $risk_score;
+	}
 
-    // Check for suspicious TLD domains
-    $suspicious_tlds = ['.tk', '.ml', '.ga', '.cf', '.gq', '.pw', '.cc', '.ws'];
-    foreach ($suspicious_tlds as $tld) {
-      if (SpamDetective_Utils::string_ends_with($email_domain, $tld)) {
-        $risk_score += 15;
-        $reasons[] = 'Suspicious domain extension';
-        break;
-      }
-    }
+	/**
+	 * Analyze email patterns for spam indicators
+	 */
+	private function analyze_email_patterns( $email, &$reasons ) {
+		$risk_score   = 0;
+		$email_domain = SpamDetective_Utils::get_email_domain( $email );
+		$email_prefix = SpamDetective_Utils::get_email_prefix( $email );
 
-    // Enhanced email pattern analysis
-    if (preg_match('/^[a-z]+\d+@/', strtolower($email))) {
-      $reasons[] = 'Generic email pattern';
-      $risk_score += 15;
-    }
+		// Check for suspicious TLD domains
+		$suspicious_tlds = [ '.tk', '.ml', '.ga', '.cf', '.gq', '.pw', '.cc', '.ws' ];
+		foreach ( $suspicious_tlds as $tld ) {
+			if ( SpamDetective_Utils::string_ends_with( $email_domain, $tld ) ) {
+				$risk_score += 15;
+				$reasons[]   = 'Suspicious domain extension';
+				break;
+			}
+		}
 
-    // Check for email with trailing numbers (common bot pattern)
-    if (preg_match('/\d{2,}@/', $email)) {
-      $risk_score += 10;
-      $reasons[] = 'Email with trailing numbers';
-    }
+		// Enhanced email pattern analysis
+		if ( preg_match( '/^[a-z]+\d+@/', strtolower( $email ) ) ) {
+			$reasons[]   = 'Generic email pattern';
+			$risk_score += 15;
+		}
 
-    // Check for very short email prefixes (less than 4 characters)
-    if (strlen($email_prefix) < 4) {
-      $risk_score += 8;
-      $reasons[] = 'Very short email prefix';
-    }
+		// Check for email with trailing numbers (common bot pattern)
+		if ( preg_match( '/\d{2,}@/', $email ) ) {
+			$risk_score += 10;
+			$reasons[]   = 'Email with trailing numbers';
+		}
 
-    // Check for email prefix that's all numbers
-    if (is_numeric($email_prefix)) {
-      $risk_score += 15;
-      $reasons[] = 'Numeric email prefix';
-    }
+		// Check for very short email prefixes (less than 4 characters)
+		if ( strlen( $email_prefix ) < 4 ) {
+			$risk_score += 8;
+			$reasons[]   = 'Very short email prefix';
+		}
 
-    return $risk_score;
-  }
+		// Check for email prefix that's all numbers
+		if ( is_numeric( $email_prefix ) ) {
+			$risk_score += 15;
+			$reasons[]   = 'Numeric email prefix';
+		}
 
-  /**
-   * Analyze user first/last names for spam indicators
-   */
-  private function analyze_user_names($user, &$reasons)
-  {
-    $risk_score = 0;
-    $first_name = trim($user->first_name);
-    $last_name = trim($user->last_name);
+		return $risk_score;
+	}
 
-    if (!empty($first_name) || !empty($last_name)) {
-      // Names that are obviously fake
-      $fake_names = ['test', 'user', 'admin', 'guest', 'temp', 'spam', 'bot'];
+	/**
+	 * Analyze user first/last names for spam indicators
+	 */
+	private function analyze_user_names( $user, &$reasons ) {
+		$risk_score = 0;
+		$first_name = trim( $user->first_name );
+		$last_name  = trim( $user->last_name );
 
-      if (
-        in_array(strtolower($first_name), $fake_names) ||
-        in_array(strtolower($last_name), $fake_names)
-      ) {
-        $risk_score += 15;
-        $reasons[] = 'Fake name used';
-      }
+		if ( ! empty( $first_name ) || ! empty( $last_name ) ) {
+			// Names that are obviously fake
+			$fake_names = [ 'test', 'user', 'admin', 'guest', 'temp', 'spam', 'bot' ];
 
-      // Names that are just numbers
-      if (is_numeric($first_name) || is_numeric($last_name)) {
-        $risk_score += 12;
-        $reasons[] = 'Numeric name fields';
-      }
+			if (
+			in_array( strtolower( $first_name ), $fake_names ) ||
+			in_array( strtolower( $last_name ), $fake_names )
+			) {
+				$risk_score += 15;
+				$reasons[]   = 'Fake name used';
+			}
 
-      // Single character names (suspicious)
-      if (strlen($first_name) === 1 || strlen($last_name) === 1) {
-        $risk_score += 8;
-        $reasons[] = 'Single character name';
-      }
-    }
+			// Names that are just numbers
+			if ( is_numeric( $first_name ) || is_numeric( $last_name ) ) {
+				$risk_score += 12;
+				$reasons[]   = 'Numeric name fields';
+			}
 
-    return $risk_score;
-  }
+			// Single character names (suspicious)
+			if ( strlen( $first_name ) === 1 || strlen( $last_name ) === 1 ) {
+				$risk_score += 8;
+				$reasons[]   = 'Single character name';
+			}
+		}
 
-  /**
-   * Analyze bulk registrations from same domain
-   */
-  private function analyze_bulk_registrations($email_domain, &$reasons)
-  {
-    $risk_score = 0;
-    $domain_count = $this->count_users_by_domain($email_domain);
+		return $risk_score;
+	}
 
-    if ($domain_count > 5) {
-      $reasons[] = "Bulk registration ({$domain_count} from same domain)";
-      $risk_score += min(20, $domain_count);
-    }
+	/**
+	 * Analyze bulk registrations from same domain
+	 */
+	private function analyze_bulk_registrations( $email_domain, &$reasons ) {
+		$risk_score   = 0;
+		$domain_count = $this->count_users_by_domain( $email_domain );
 
-    return $risk_score;
-  }
+		if ( $domain_count > 5 ) {
+			$reasons[]   = "Bulk registration ({$domain_count} from same domain)";
+			$risk_score += min( 20, $domain_count );
+		}
 
-  /**
-   * Analyze sequential username patterns
-   */
-  private function analyze_sequential_usernames($username, &$reasons)
-  {
-    global $wpdb;
-    $risk_score = 0;
-    $username_lower = strtolower($username);
+		return $risk_score;
+	}
 
-    if (preg_match('/^[a-z]+\d{1,4}$/', $username_lower)) {
-      // Check if similar usernames exist (user1, user2, user3...)
-      $base_username = preg_replace('/\d+$/', '', $username_lower);
-      $similar_count = $wpdb->get_var($wpdb->prepare(
-        "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_login LIKE %s",
-        $base_username . '%'
-      ));
+	/**
+	 * Analyze sequential username patterns
+	 */
+	private function analyze_sequential_usernames( $username, &$reasons ) {
+		global $wpdb;
+		$risk_score     = 0;
+		$username_lower = strtolower( $username );
 
-      if ($similar_count > 3) {
-        $risk_score += 20;
-        $reasons[] = "Sequential username pattern ({$similar_count} similar)";
-      }
-    }
+		if ( preg_match( '/^[a-z]+\d{1,4}$/', $username_lower ) ) {
+			// Check if similar usernames exist (user1, user2, user3...)
+			$base_username = preg_replace( '/\d+$/', '', $username_lower );
+			$similar_count = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$wpdb->users} WHERE user_login LIKE %s",
+					$base_username . '%'
+				)
+			);
 
-    return $risk_score;
-  }
+			if ( $similar_count > 3 ) {
+					$risk_score += 20;
+					$reasons[]   = "Sequential username pattern ({$similar_count} similar)";
+			}
+		}
 
-  /**
-   * Analyze registration time burst patterns
-   */
-  private function analyze_registration_burst($user_registered, &$reasons)
-  {
-    global $wpdb;
-    $risk_score = 0;
+		return $risk_score;
+	}
 
-    $reg_timestamp = strtotime($user_registered);
-    $time_window = 1800; // 30 minutes
+	/**
+	 * Analyze registration time burst patterns
+	 */
+	private function analyze_registration_burst( $user_registered, &$reasons ) {
+		global $wpdb;
+		$risk_score = 0;
 
-    $burst_count = $wpdb->get_var($wpdb->prepare(
-      "SELECT COUNT(*) FROM {$wpdb->users} 
+		$reg_timestamp = strtotime( $user_registered );
+		$time_window   = 1800; // 30 minutes
+
+		$burst_count = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->users} 
        WHERE user_registered BETWEEN %s AND %s",
-      date('Y-m-d H:i:s', $reg_timestamp - $time_window),
-      date('Y-m-d H:i:s', $reg_timestamp + $time_window)
-    ));
+				date( 'Y-m-d H:i:s', $reg_timestamp - $time_window ),
+				date( 'Y-m-d H:i:s', $reg_timestamp + $time_window )
+			)
+		);
 
-    if ($burst_count > 10) {
-      $risk_score += 25;
-      $reasons[] = "Mass registration burst ({$burst_count} users in 1 hour)";
-    }
+		if ( $burst_count > 10 ) {
+			$risk_score += 25;
+			$reasons[]   = "Mass registration burst ({$burst_count} users in 1 hour)";
+		}
 
-    return $risk_score;
-  }
+		return $risk_score;
+	}
 
-  /**
-   * Analyze user activity patterns
-   */
-  private function analyze_user_activity($user, &$reasons)
-  {
-    $risk_score = 0;
+	/**
+	 * Analyze user activity patterns
+	 */
+	private function analyze_user_activity( $user, &$reasons ) {
+		$risk_score = 0;
 
-    // Check registration with no activity
-    $reg_time = strtotime($user->user_registered);
-    if (time() - $reg_time > (30 * 24 * 60 * 60)) {
-      $post_count = count_user_posts($user->ID);
-      $comment_count = get_comments(['user_id' => $user->ID, 'count' => true]);
+		// Check registration with no activity
+		$reg_time = strtotime( $user->user_registered );
+		if ( time() - $reg_time > ( 30 * 24 * 60 * 60 ) ) {
+			$post_count    = count_user_posts( $user->ID );
+			$comment_count = get_comments(
+				[
+					'user_id' => $user->ID,
+					'count'   => true,
+				]
+			);
 
-      if ($post_count == 0 && $comment_count == 0) {
-        $reasons[] = 'No activity after 30 days';
-        $risk_score += 20;
-      }
-    }
+			if ( $post_count == 0 && $comment_count == 0 ) {
+				$reasons[]   = 'No activity after 30 days';
+				$risk_score += 20;
+			}
+		}
 
-    return $risk_score;
-  }
+		return $risk_score;
+	}
 
-  /**
-   * Determine risk level based on score
-   */
-  private function determine_risk_level($risk_score)
-  {
-    if ($risk_score >= 70) {
-      return 'high';
-    } elseif ($risk_score >= 40) {
-      return 'medium';
-    }
-    return 'low';
-  }
+	/**
+	 * Determine risk level based on score
+	 */
+	private function determine_risk_level( $risk_score ) {
+		if ( $risk_score >= 70 ) {
+			return 'high';
+		} elseif ( $risk_score >= 40 ) {
+			return 'medium';
+		}
+		return 'low';
+	}
 
-  /**
-   * Check if string appears to be random
-   */
-  private function is_random_string($string)
-  {
-    // Check for lack of vowels or consonants
-    $vowels = preg_match_all('/[aeiou]/i', $string);
-    $consonants = preg_match_all('/[bcdfghjklmnpqrstvwxyz]/i', $string);
+	/**
+	 * Check if string appears to be random
+	 */
+	private function is_random_string( $string ) {
+		// Check for lack of vowels or consonants
+		$vowels     = preg_match_all( '/[aeiou]/i', $string );
+		$consonants = preg_match_all( '/[bcdfghjklmnpqrstvwxyz]/i', $string );
 
-    if ($vowels == 0 || $consonants == 0) return true;
+		if ( $vowels == 0 || $consonants == 0 ) {
+			return true;
+		}
 
-    // Check for repetitive patterns
-    if (preg_match('/(.)\1{2,}/', $string)) return true;
+		// Check for repetitive patterns
+		if ( preg_match( '/(.)\1{2,}/', $string ) ) {
+			return true;
+		}
 
-    // Check for keyboard patterns
-    $keyboard_patterns = ['qwerty', 'asdf', 'zxcv', '123', 'abc'];
-    foreach ($keyboard_patterns as $pattern) {
-      if (strpos(strtolower($string), $pattern) !== false) return true;
-    }
+		// Check for keyboard patterns
+		$keyboard_patterns = [ 'qwerty', 'asdf', 'zxcv', '123', 'abc' ];
+		foreach ( $keyboard_patterns as $pattern ) {
+			if ( strpos( strtolower( $string ), $pattern ) !== false ) {
+				return true;
+			}
+		}
 
-    return false;
-  }
+		return false;
+	}
 
-  /**
-   * Count users by email domain
-   */
-  private function count_users_by_domain($domain)
-  {
-    global $wpdb;
+	/**
+	 * Count users by email domain
+	 */
+	private function count_users_by_domain( $domain ) {
+		global $wpdb;
 
-    $count = $wpdb->get_var($wpdb->prepare(
-      "SELECT COUNT(*) FROM {$wpdb->users} WHERE user_email LIKE %s",
-      '%@' . $domain
-    ));
+		$count = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->users} WHERE user_email LIKE %s",
+				'%@' . $domain
+			)
+		);
 
-    return (int) $count;
-  }
+		return (int) $count;
+	}
 }

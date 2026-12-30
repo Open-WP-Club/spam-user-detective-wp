@@ -1,0 +1,20 @@
+name: Quality
+
+# The shared Open WP Club checks (openwpclub/dev-tools): coding standard and
+# security sniffs, PHPStan, plugin header, license, secrets and dependency
+# audit, and the plugin's tests. The git hooks run the same checks locally.
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: Open-WP-Club/.github/.github/workflows/quality.yml@main
+    with:
+      skip: ''
